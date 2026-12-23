@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ink" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraStudy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Client-side extractors for PDF, DOCX and OCR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js" defer></script>
+  <meta name="theme-color" content="#F7F5F0" />
+  <script>try{const c=localStorage.getItem("aurastudy_mode_choice");const old=!c&&JSON.parse(localStorage.getItem("aurastudy_listen_prefs_v5")||"{}").mode==="dark";document.documentElement.dataset.mode=c==="light"||c==="dark"?c:old||matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}</script>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AuraStudy" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-start">
+      <span class="brand">AuraStudy</span>
+      <nav class="tabs" aria-label="Sections">
+        <button id="tab-notes" type="button" class="tab is-active" aria-current="page">Notes</button>
+        <button id="tab-listen" type="button" class="tab">Listen</button>
+        <button id="tab-focus" type="button" class="tab">Focus</button>
+      </nav>
+    </div>
+
+    <div class="topbar-end">
+      <span id="sync-dot" role="status"><i aria-hidden="true"></i><span></span></span>
+      <button id="theme-btn" type="button" class="icon-btn" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+      <span id="network-status" class="status is-online"><span id="network-status-text">Online</span></span>
+      <button id="install-app-btn" type="button" class="btn btn-small is-hidden">Install app</button>
+
+      <div class="menu-anchor">
+        <button id="account-btn" type="button" class="avatar-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Profile menu">
+          <span id="header-avatar" class="avatar">S</span>
+        </button>
+
+        <div id="profile-menu" class="profile-menu is-hidden" role="menu">
+          <div class="profile-menu-head">
+            <span id="menu-avatar" class="avatar avatar-lg">S</span>
+            <div class="profile-menu-text">
+              <div id="profile-menu-name" class="profile-menu-name">Student</div>
+              <div id="profile-menu-meta" class="profile-menu-meta"></div>
+            </div>
+          </div>
+          <button id="menu-edit-profile" type="button" class="menu-item" role="menuitem">Edit profile</button>
+          <button id="menu-open-settings" type="button" class="menu-item" role="menuitem">Settings</button>
+          <button id="menu-export-notes" type="button" class="menu-item" role="menuitem">Export notes</button>
+          <div class="menu-sep"></div>
+          <p id="menu-cloud-status" class="menu-status">Cloud save is off</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notes -->
+  <main id="view-notes" class="notes-view">
+    <aside class="notes-sidebar">
+      <div class="sidebar-top">
+        <input id="note-search" type="search" placeholder="Search notes" class="field-input" aria-label="Search notes" />
+        <div class="sidebar-actions">
+          <button id="new-note-btn" type="button" class="btn btn-primary">New note</button>
+          <button id="extract-doc-btn" type="button" class="btn" title="Import a PDF, image, or text document">Import file</button>
+          <input id="doc-upload-input" type="file" accept=".pdf,.docx,.txt,image/*" class="sr-only" />
+        </div>
+      </div>
+      <div id="notes-list" class="notes-list"></div>
+    </aside>
+
+    <section class="note-editor">
+      <div class="editor-head">
+        <input id="note-title" type="text" placeholder="Untitled" class="title-input" aria-label="Note title" />
+        <input id="note-tags" type="text" placeholder="Add tags, separated by commas" class="tags-input" aria-label="Tags" />
+      </div>
+
+      <div class="editor-bar">
+        <button id="ai-summarize-btn" type="button" class="text-btn" title="Turn this note into short key notes with Gemini">Summarize</button>
+        <button id="ai-quiz-btn" type="button" class="text-btn" title="Make a quiz from this note with Gemini">Make quiz</button>
+        <button id="delete-note-btn" type="button" class="text-btn is-danger">Delete</button>
+        <span id="save-status" class="save-status" aria-live="polite">Saved</span>
+      </div>
+
+      <div id="extract-status" class="extract-status is-hidden" role="status">
+        <span id="extract-status-text">Working on your note</span>
+      </div>
+
+      <textarea id="note-body" class="editor-textarea" placeholder="Write here, or import a file to get short key notes." aria-label="Note text"></textarea>
+    </section>
+  </main>
+
+  <!-- Listen -->
+  <section id="view-listen" class="listen-view is-hidden">
+    <div id="listen-stage" class="listen-stage">
+      <div id="stage-bg" class="stage-bg"></div>
+      <div id="stage-overlay" class="stage-overlay"></div>
+
+      <div class="stage-top">
+        <button id="back-to-notes-btn" type="button" class="text-btn is-light">Back to notes</button>
+        <span id="stage-song-label" class="stage-label">No track loaded</span>
+        <button id="toggle-drawer-btn" type="button" class="text-btn is-light" aria-expanded="false" aria-controls="settings-drawer">Track setup</button>
+      </div>
+
+      <div id="lyrics-stage" class="lyrics-stage lyric-size-md" aria-live="polite">
+        <div class="lyric-block">
+          <p id="lyric-prev" class="lyric-neighbor"></p>
+          <div id="lyric-glass-card" class="lyric-text-wrap is-visible">
+            <p id="lyric-active" class="lyric-line">Add audio and lyrics to start.</p>
+          </div>
+          <p id="lyric-next" class="lyric-neighbor"></p>
+        </div>
+      </div>
+
+      <div id="drop-indicator" class="drop-indicator is-hidden">Drop a cover image, an audio file, or a lyrics file here</div>
+
+      <div class="transport">
+        <div class="seek-row">
+          <span id="time-current" class="time">0:00</span>
+          <input id="seek-bar" type="range" min="0" max="100" value="0" step="0.1" class="seek-input" aria-label="Seek" />
+          <span id="time-total" class="time">0:00</span>
+        </div>
+
+        <div class="transport-row">
+          <div class="transport-group">
+            <button id="skip-back-btn" type="button" class="skip-btn" aria-label="Back 5 seconds">−5</button>
+            <button id="audio-play-btn" type="button" class="play-btn" aria-label="Play">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+            </button>
+            <button id="skip-fwd-btn" type="button" class="skip-btn" aria-label="Forward 5 seconds">+5</button>
+          </div>
+
+          <div class="transport-title">
+            <div id="player-song-title" class="track-title">No track loaded</div>
+          </div>
+
+          <div class="transport-group">
+            <button id="stamp-line-btn" type="button" class="text-btn is-light" title="Stamp the next lyric line">Stamp line <kbd>S</kbd></button>
+            <button id="mute-btn" type="button" class="text-btn is-light" title="Mute or unmute">Mute</button>
+            <input id="volume-bar" type="range" min="0" max="1" step="0.01" value="0.85" class="volume-input" aria-label="Volume" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside id="settings-drawer" class="track-drawer" aria-hidden="true" aria-label="Track setup">
+      <div class="drawer-head">
+        <h2 class="drawer-title">Track setup</h2>
+        <button id="close-drawer-btn" type="button" class="icon-btn" aria-label="Close track setup">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <section class="drawer-section">
+          <h3>Files</h3>
+          <div class="row"><span>Cover image</span><button id="upload-bg-btn" type="button" class="text-btn">Choose</button></div>
+          <div class="row"><span>Audio</span><button id="upload-mp3-btn" type="button" class="text-btn">Choose</button></div>
+          <div class="row"><span>Lyrics file</span><button id="upload-lrc-btn" type="button" class="text-btn">Choose</button></div>
+          <p class="hint">Audio stays on this device. Cloud save sends only notes, lyric text, and settings.</p>
+          <input id="listen-bg-input" type="file" accept="image/*" class="sr-only" />
+          <input id="listen-audio-input" type="file" accept="audio/*" class="sr-only" />
+          <input id="listen-lrc-input" type="file" accept=".lrc,.txt" class="sr-only" />
+        </section>
+
+        <section class="drawer-section">
+          <h3>Display</h3>
+          <div class="row"><label for="bg-dark">Dim cover</label><span id="dark-val" class="value">22%</span></div>
+          <input id="bg-dark" type="range" min="0" max="75" value="22" class="full-range" />
+          <div class="row"><span>Cover fit</span><button id="bg-fit-btn" type="button" class="text-btn">Cover</button></div>
+          <div class="row">
+            <label for="lyric-size-select">Lyric size</label>
+            <select id="lyric-size-select" class="select-control">
+              <option value="sm">Small</option>
+              <option value="md" selected>Medium</option>
+              <option value="lg">Large</option>
+              <option value="xl">Extra large</option>
+            </select>
+          </div>
+          <div class="row">
+            <label for="lyric-anim-select">Line change</label>
+            <select id="lyric-anim-select" class="select-control">
+              <option value="glitch-snap" selected>Fade up</option>
+              <option value="glitch-slice">Wipe</option>
+              <option value="glitch-flicker">Flicker</option>
+              <option value="glitch-none">None</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Timing</h3>
+          <div class="row"><span>Offset</span><span id="offset-label" class="value">0.0s</span></div>
+          <div class="row">
+            <span>Shift lyrics</span>
+            <span class="inline-buttons">
+              <button id="offset-minus-btn" type="button" class="text-btn" title="Shift lyrics earlier by 0.2 seconds">−0.2 s</button>
+              <button id="offset-plus-btn" type="button" class="text-btn" title="Shift lyrics later by 0.2 seconds">+0.2 s</button>
+            </span>
+          </div>
+          <div class="row"><span>AI sync</span><button id="auto-sync-btn" type="button" class="btn" title="Use Gemini to time the lyrics to the audio">Sync with AI</button></div>
+          <div id="sync-status" class="sync-status is-hidden">Syncing lyrics with Gemini</div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Lyrics</h3>
+          <textarea id="lyrics-input" rows="10" class="lyrics-textarea" placeholder="[00:05.00] First line&#10;[00:09.00] Second line"></textarea>
+          <p class="hint">LRC timestamps, or plain text with one line per lyric. Press S while a track plays to stamp a line.</p>
+        </section>
+      </div>
+    </aside>
+  </section>
+
+  <main id="view-focus" class="focus-view is-hidden">
+    <div class="focus-col">
+      <div id="dial" class="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95"/><circle id="arc" class="arc" cx="100" cy="100" r="95" pathLength="1"/></svg>
+        <div id="clock" role="timer">25:00</div>
+      </div>
+      <div class="button-pair">
+        <button id="timer-go" type="button" class="btn btn-primary">Start</button>
+        <button id="timer-reset" type="button" class="btn">Reset <kbd>R</kbd></button>
+        <button id="timer-phase" type="button" class="btn">Take a break</button>
+        <button id="zen-btn" type="button" class="btn" aria-pressed="false">Focus mode</button>
+      </div>
+      <p id="streak"></p>
+      <section class="panel" aria-labelledby="task-h">
+        <h2 id="task-h">Today’s tasks</h2>
+        <form id="task-form"><input id="task-input" class="field-input" placeholder="Add a task, then press Enter" aria-label="New task" maxlength="140" /></form>
+        <ul id="task-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- Settings -->
+  <div id="account-modal" class="settings-page is-hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <header class="settings-head">
+      <h2 id="account-modal-title" class="settings-title">Settings</h2>
+      <button id="close-account-btn" type="button" class="text-btn">Close</button>
+    </header>
+
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <a href="#settings-profile">Profile</a>
+        <a href="#settings-appearance">Appearance</a>
+        <a href="#settings-study">Study</a>
+        <a href="#settings-cloud">Cloud save</a>
+        <a href="#settings-data">Data</a>
+      </nav>
+
+      <div class="settings-main">
+        <section id="settings-profile" class="settings-section">
+          <h2>Profile</h2>
+          <div class="photo-row">
+            <div id="modal-avatar" class="avatar avatar-xl">S</div>
+            <div class="photo-actions">
+              <button id="upload-avatar-btn" type="button" class="btn btn-small">Change photo</button>
+              <button id="remove-avatar-btn" type="button" class="text-btn is-danger is-hidden">Remove photo</button>
+            </div>
+            <input id="avatar-upload-input" type="file" accept="image/*" class="sr-only" />
+          </div>
+          <div class="field">
+            <label for="acct-name">Name</label>
+            <input id="acct-name" type="text" autocomplete="name" class="field-input" />
+          </div>
+          <div class="field">
+            <label for="acct-nickname">Nickname</label>
+            <input id="acct-nickname" type="text" class="field-input" />
+          </div>
+          <div class="field">
+            <label for="acct-email">Email</label>
+            <input id="acct-email" type="email" autocomplete="email" class="field-input" />
+          </div>
+          <div class="field">
+            <label for="acct-status">Status</label>
+            <input id="acct-status" type="text" placeholder="For example, exam week" class="field-input" />
+          </div>
+          <div class="field">
+            <label for="acct-bio">Study goal</label>
+            <input id="acct-bio" type="text" placeholder="For example, finals in May" class="field-input" />
+          </div>
+        </section>
+
+        <section id="settings-appearance" class="settings-section">
+          <h2>Appearance</h2>
+          <div class="row">
+            <span>Theme</span>
+            <button id="mode-toggle-btn" type="button" class="btn">Switch to dark</button>
+          </div>
+          <div class="field">
+            <span class="field-label">Accent</span>
+            <div id="modal-palette-grid" class="swatches"></div>
+            <p class="hint">Used for buttons and the notes screen. Cover art keeps its own colors on the listen screen.</p>
+          </div>
+        </section>
+
+        <section id="settings-study" class="settings-section">
+          <h2>Study</h2>
+          <div class="field">
+            <label for="acct-gemini-key">Gemini API key</label>
+            <input id="acct-gemini-key" type="password" autocomplete="off" class="field-input" />
+            <p class="hint">Used for summaries, quizzes, and AI lyric sync. Stored only in this browser.</p>
+          </div>
+        </section>
+
+        <section id="settings-cloud" class="settings-section">
+          <h2>Cloud save</h2>
+          <p class="hint">Notes, lyrics, and settings are encrypted on this device before they are sent. Audio is not saved.</p>
+          <div class="field">
+            <label for="cloud-url">Server address</label>
+            <input id="cloud-url" type="url" placeholder="https://" class="field-input" />
+          </div>
+          <div class="field">
+            <label for="cloud-key">Sync key</label>
+            <input id="cloud-key" type="password" autocomplete="off" class="field-input" />
+            <p class="hint">Use the same key on every device.</p>
+          </div>
+          <label class="check-row">
+            <input id="cloud-auto" type="checkbox" />
+            <span>Save automatically after changes</span>
+          </label>
+          <div class="button-pair">
+            <button id="cloud-save-btn" type="button" class="btn">Save to cloud</button>
+            <button id="cloud-restore-btn" type="button" class="btn">Restore from cloud</button>
+          </div>
+          <p id="cloud-status" class="cloud-status" aria-live="polite">Not connected.</p>
+        </section>
+
+        <section id="settings-data" class="settings-section">
+          <h2>Data</h2>
+          <div class="row">
+            <span>Export notes</span>
+            <button id="export-notes-btn" type="button" class="text-btn">Download JSON</button>
+          </div>
+          <div class="row">
+            <span>Delete local data</span>
+            <button id="clear-data-btn" type="button" class="text-btn is-danger">Delete</button>
+          </div>
+          <p class="hint">Removes notes, lyrics, and settings stored in this browser. Cloud copies are not changed.</p>
+        </section>
+      </div>
+    </div>
+
+    <footer class="settings-footer">
+      <button id="save-account-btn" type="button" class="btn btn-primary">Save changes</button>
+    </footer>
+  </div>
+
+  <!-- Quiz -->
+  <div id="quiz-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="quiz-modal-title" class="modal-title">Quiz</h2>
+          <p id="quiz-subtitle" class="hint">From this note</p>
+        </div>
+        <button id="close-quiz-btn" type="button" class="icon-btn" aria-label="Close quiz">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+      </div>
+      <div id="quiz-body" class="modal-body quiz-body"></div>
+      <div class="modal-foot">
+        <span id="quiz-score" class="score">Score: 0 / 0</span>
+        <div class="button-pair">
+          <button id="quiz-save-note-btn" type="button" class="btn">Save as note</button>
+          <button id="quiz-regen-btn" type="button" class="btn btn-primary">New questions</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini player (notes view, while a track is loaded) -->
+  <div id="mini-player" class="mini-player is-hidden">
+    <button id="mini-play-btn" type="button" class="play-btn play-btn-small" aria-label="Play">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+    </button>
+    <div class="mini-text">
+      <div id="mini-title" class="track-title">Track</div>
+      <div id="mini-lyric" class="mini-lyric"></div>
+    </div>
+    <button id="mini-open-btn" type="button" class="text-btn">Open</button>
+  </div>
+
+  <div id="toast" class="toast is-hidden" role="status"></div>
+  <audio id="audio-el" preload="metadata"></audio>
+  <script src="app.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</body>
+</html>
